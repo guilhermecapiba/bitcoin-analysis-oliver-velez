@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ponte de Dados de Mercado - Binance BTC/USDT</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 2rem;
+            background-color: #f4f7f9;
+            color: #333;
+        }
+        h1 {
+            color: #1a202c;
+            text-align: center;
+        }
+        #status-container {
+            text-align: center;
+            padding: 2rem;
+            font-size: 1.2rem;
+            color: #555;
+        }
+      .loader {
+            border: 8px solid #f3f3f3;
+            border-top: 8px solid #3498db;
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            animation: spin 2s linear infinite;
+            margin: 2rem auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        #table-container {
+            overflow-x: auto;
+            margin-top: 2rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            border-radius: 8px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: #fff;
+        }
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background-color: #4a5568;
+            color: white;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+        tr:hover {
+            background-color: #e2e8f0;
+        }
+        @media screen and (max-width: 768px) {
+            body {
+                padding: 1rem;
+            }
+            th, td {
+                padding: 8px 10px;
+                font-size: 0.9rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Dados de Mercado da Binance (BTC/USDT - 1h)</h1>
+    
+    <div id="status-container">
+        <div class="loader"></div>
+        <p>Carregando dados da API...</p>
+    </div>
+
+    <div id="table-container"></div>
+
+    <script>
+        // Parte B: O Motor JavaScript (O "Cérebro")
+
+        // Subseção 1: Configuração e Constantes
+        const API_URL = 'https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=250';
+        
+        // Cabeçalhos da tabela, mapeados diretamente da estrutura de resposta da API (Tabela 2)
+        const TABLE_HEADERS = [
+            'Abertura',           // 0 - Open time
+            'Preço de Abertura',  // 1 - Open
+            'Preço Máximo',       // 2 - High
+            'Preço Mínimo',       // 3 - Low
+            'Preço de Fechamento',// 4 - Close
+            'Volume',             // 5 - Volume
+            'Fechamento',         // 6 - Close time
+            'Volume de Quote',    // 7 - Quote asset volume
+            'Negócios',           // 8 - Number of trades
+            'Taker Buy Volume',   // 9 - Taker buy base
+            'Taker Buy Quote',    // 10 - Taker buy quote
+            'Ignorar'             // 11 - Ignore
+        ];
+
+        // Função principal assíncrona que é executada quando a página carrega
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchMarketData();
+        });
+
+        // Subseção 2: Busca de Dados Assíncrona com async/await
+        async function fetchMarketData() {
+            const statusContainer = document.getElementById('status-container');
+            const tableContainer = document.getElementById('table-container');
+            
+            // Subseção 3: Tratamento Robusto de Erros
+            try {
+                const response = await fetch(API_URL);
+
+                // Verifica se a resposta da API foi bem-sucedida (status HTTP na faixa 200-299)
+                if (!response.ok) {
+                    throw new Error(`Erro na API: ${response.status} ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                
+                // Oculta a mensagem de carregamento
+                statusContainer.style.display = 'none';
+                
+                // Renderiza a tabela com os dados recebidos
+                renderTable(data, tableContainer);
+
+            } catch (error) {
+                // Exibe uma mensagem de erro amigável no lugar do loader
+                console.error("Falha ao buscar dados de mercado:", error);
+                statusContainer.innerHTML = `<p style="color: red;">Erro ao carregar dados: ${error.message}</p>`;
+            }
+        }
+
+        // Subseção 4: O Motor de Renderização (função renderTable)
+        function renderTable(data, container) {
+            // Limpa qualquer conteúdo anterior no container
+            container.innerHTML = '';
+
+            // Cria o elemento <table>
+            const table = document.createElement('table');
+
+            // Cria o cabeçalho da tabela (<thead>)
+            const thead = document.createElement('thead');
+            const headerRow = document.createElement('tr');
+            TABLE_HEADERS.forEach(headerText => {
+                const th = document.createElement('th');
+                th.textContent = headerText;
+                headerRow.appendChild(th);
+            });
+            thead.appendChild(headerRow);
+            table.appendChild(thead);
+
+            // Cria o corpo da tabela (<tbody>) e preenche com os dados
+            const tbody = document.createElement('tbody');
+            
+            // Inverte o array para que os dados mais recentes apareçam primeiro
+            data.reverse();
+
+            data.forEach(klineData => {
+                const row = document.createElement('tr');
+                
+                // Itera sobre os dados do kline, até o comprimento dos cabeçalhos definidos
+                for (let i = 0; i < TABLE_HEADERS.length; i++) {
+                    const cell = document.createElement('td');
+                    let cellData = klineData[i];
+
+                    // Formatação especial para os timestamps (índices 0 e 6)
+                    if (i === 0 || i === 6) {
+                        // Converte o timestamp Unix em milissegundos para uma string de data/hora legível
+                        cellData = new Date(cellData).toLocaleString('pt-BR');
+                    }
+                    
+                    cell.textContent = cellData;
+                    row.appendChild(cell);
+                }
+                tbody.appendChild(row);
+            });
+            table.appendChild(tbody);
+
+            // Adiciona a tabela completa ao container na página
+            container.appendChild(table);
+        }
+    </script>
+</body>
+</html>
+
